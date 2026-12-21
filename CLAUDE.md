@@ -25,17 +25,16 @@ Decoding pipeline, across `src/index.ts` (public API) and `src/AuthExporter.ts` 
 
 1. `decodeMigrationUri` extracts the `data` query parameter. `URLSearchParams` already percent-decodes it, so `decodeMigrationUriData` and `decode` expect plain base64, not URI-encoded input.
 2. `decode` turns the base64 into bytes and decodes them with protobufjs, using a `.proto` schema embedded as a string in `AuthExporter.ts` and parsed at runtime. There is no codegen step.
-3. Each account keeps `secret` as base64 and gains `secretBase32` from the encode-only `EdBase32.ts`; base32 is the form most TOTP apps expect.
+3. Each account is mapped to `OtpData`, whose names and values follow the [Key URI format](https://github.com/google/google-authenticator/wiki/Key-Uri-Format), not the protobuf enums: `type` is `totp`/`hotp`, `algorithm` is `SHA1` etc., `digits` is 6 or 8, and `secret` is unpadded Base32 (via the encode-only `EdBase32.ts`). `secretBase64` is the only extra field.
 
-`makeOtpAuthKey` goes the other way, building an `otpauth://totp/` URI from a decoded account.
+`makeOtpAuthKey` goes the other way, building an `otpauth://` URI from a decoded account.
 
 Things to know:
 
 - `Buffer` comes from the `buffer` npm package, not from Node's built-in module. Import it as `"buffer/index.js"`: `"buffer/"` breaks the ESM build in Node.
 - The schema fields are marked `optional` on purpose. Without it, protobufjs 8 drops fields explicitly set to their default, such as an empty issuer.
-- `digits` is the raw value from the payload, not the code length: the README sample decodes to `digits: 1`.
-- The schema only names SHA1 in its `Algorithm` enum. Known enum values are output as strings, unknown ones (such as other algorithms) as numbers.
-- `makeOtpAuthKey` always emits `totp`, and does not URL-encode its values or include algorithm and digits.
+- Unspecified enum values fall back to SHA1, 6 digits and `totp`; unknown ones make decoding fail instead of producing wrong codes.
+- `counter` is a string because it is an int64, and is only present when the payload contains it.
 - The source is adapted from third-party projects; keep the attribution and license headers in `AuthExporter.ts` and `EdBase32.ts`.
 
 ## Conventions
