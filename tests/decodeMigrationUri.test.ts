@@ -6,13 +6,13 @@ test("Decode otpauth-migration URI", async () => {
     );
     expect(data).toStrictEqual([
         {
-            algorithm: "ALGO_SHA1",
-            digits: 1,
+            algorithm: "SHA1",
+            digits: 6,
             issuer: "2FAS",
             name: "Test Token",
-            secret: "0UEpklM=",
-            secretBase32: "2FASTEST",
-            type: "OTP_TOTP",
+            secret: "2FASTEST",
+            secretBase64: "0UEpklM=",
+            type: "totp",
         },
     ]);
 });

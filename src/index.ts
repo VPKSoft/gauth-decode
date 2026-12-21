@@ -24,5 +24,6 @@ const decodeMigrationUri = (otpauthMigration: string) => {
     return Promise.reject("The URL search parameter 'data' is missing.");
 };
 
+export type { OtpAlgorithm, OtpData, OtpType } from "./AuthExporter";
 export { makeOtpAuthKey } from "./AuthExporter";
 export { decodeMigrationUri, decodeMigrationUriData };

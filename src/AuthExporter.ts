@@ -8,7 +8,8 @@ const proto = `
 // LICENSE: GNU General Public License v3.0 to Beem Development (https://github.com/beemdevelopment)
 // From https://github.com/beemdevelopment/Aegis/pull/406/files#diff-410b85c0f939a198f70af5fc855a21ed
 // Changes: modified package name; marked the fields optional, so that values set to
-// their default (an empty issuer, a zero counter) are kept in the decoded data.
+// their default (an empty issuer, a zero counter) are kept in the decoded data; updated the enums from
+// https://github.com/beemdevelopment/Aegis/blob/master/app/src/main/proto/google_auth.proto
 
 syntax = "proto3";
 
@@ -16,14 +17,23 @@ package googleauth;
 
 message MigrationPayload {
   enum Algorithm {
-    ALGO_INVALID = 0;
-    ALGO_SHA1 = 1;
+    ALGORITHM_UNSPECIFIED = 0;
+    ALGORITHM_SHA1 = 1;
+    ALGORITHM_SHA256 = 2;
+    ALGORITHM_SHA512 = 3;
+    ALGORITHM_MD5 = 4;
+  }
+
+  enum DigitCount {
+    DIGIT_COUNT_UNSPECIFIED = 0;
+    DIGIT_COUNT_SIX = 1;
+    DIGIT_COUNT_EIGHT = 2;
   }
 
   enum OtpType {
-    OTP_INVALID = 0;
-    OTP_HOTP = 1;
-    OTP_TOTP = 2;
+    OTP_TYPE_UNSPECIFIED = 0;
+    OTP_TYPE_HOTP = 1;
+    OTP_TYPE_TOTP = 2;
   }
 
   message OtpParameters {
@@ -31,7 +41,7 @@ message MigrationPayload {
     optional string name = 2;
     optional string issuer = 3;
     optional Algorithm algorithm = 4;
-    optional int32 digits = 5;
+    optional DigitCount digits = 5;
     optional OtpType type = 6;
     optional int64 counter = 7;
   }
@@ -58,7 +68,6 @@ const decodeProtobuf = async (payload: Uint8Array) => {
 
     return MigrationPayload.toObject(message, {
         longs: String,
-        enums: String,
         bytes: String,
     });
 };
@@ -70,29 +79,85 @@ const decodeProtobuf = async (payload: Uint8Array) => {
  *
  * An example is: https://totp.danhersam.com/.
  *
- * @returns RFC3548 compliant base32 string
+ * @returns RFC3548 base32 string without padding, as the Key URI format specifies
  */
 const toBase32 = (base64String: string) => {
     try {
         const raw = Buffer.from(base64String, "base64");
-        return base32.encode(raw) ?? "";
+        return (base32.encode(raw) ?? "").replace(/=+$/, "");
     } catch {
         return "";
     }
 };
 
-type OtpData = {
-    secret: string;
-    name: string;
-    issuer: string;
-    algorithm: string;
-    digits: number;
-    type: string;
+/** An account as it is in the protobuf payload, with the enums as numbers. */
+type MigrationOtpParameters = {
+    secret?: string;
+    name?: string;
+    issuer?: string;
+    algorithm?: number;
+    digits?: number;
+    type?: number;
+    counter?: string;
 };
 
-type OtpDataWithBase32 = {
-    secretBase32: string;
-} & OtpData;
+type OtpType = "hotp" | "totp";
+
+type OtpAlgorithm = "SHA1" | "SHA256" | "SHA512" | "MD5";
+
+/**
+ * A decoded account. The names and values follow the Key URI format:
+ * https://github.com/google/google-authenticator/wiki/Key-Uri-Format
+ */
+type OtpData = {
+    /** The type of the one-time password. */
+    type: OtpType;
+    /** The account name, optionally prefixed by the issuer: the label of the Key URI format. */
+    name: string;
+    /** The provider or service the account is associated with. */
+    issuer: string;
+    /** The secret key in Base32, without padding. */
+    secret: string;
+    /** The secret key in Base64. Not part of the Key URI format. */
+    secretBase64: string;
+    /** The hash algorithm. MD5 is not part of the Key URI format, but the export data can contain it. */
+    algorithm: OtpAlgorithm;
+    /** The length of the one-time password. */
+    digits: number;
+    /** The HOTP counter. A string, as the value is a 64-bit integer. */
+    counter?: string;
+};
+
+// The Key URI format defines SHA1 and 6 digits as the defaults, so unspecified values use them.
+const algorithms: Record<number, OtpAlgorithm> = {
+    0: "SHA1",
+    1: "SHA1",
+    2: "SHA256",
+    3: "SHA512",
+    4: "MD5",
+};
+
+const digitCounts: Record<number, number> = { 0: 6, 1: 6, 2: 8 };
+
+// The Key URI format has no default type; TOTP is by far the most common one.
+const otpTypes: Record<number, OtpType> = { 0: "totp", 1: "hotp", 2: "totp" };
+
+/**
+ * Converts an enum number of the payload to its Key URI format value.
+ * Fails for unknown numbers, as guessing would lead to wrong one-time passwords.
+ */
+const mapEnum = <T>(
+    values: Record<number, T>,
+    value: number | undefined,
+    field: string,
+): T => {
+    const result = values[value ?? 0];
+    if (result === undefined) {
+        throw new Error(`Unknown ${field} value in the export data: ${value}.`);
+    }
+
+    return result;
+};
 
 /**
  * The data in the URI from Google Authenticator
@@ -107,47 +172,60 @@ const decode = async (data: string) => {
 
     const payload = await decodeProtobuf(buffer);
 
-    const typedPayload = payload as { otp_parameters: OtpData[] };
+    const typedPayload = payload as {
+        otp_parameters: MigrationOtpParameters[];
+    };
 
-    const accounts = typedPayload.otp_parameters.map((f: OtpData) => {
-        const result: OtpDataWithBase32 = {
-            ...f,
-            secretBase32: toBase32(f.secret),
+    return typedPayload.otp_parameters.map((f) => {
+        const secretBase64 = f.secret ?? "";
+        const result: OtpData = {
+            type: mapEnum(otpTypes, f.type, "type"),
+            name: f.name ?? "",
+            issuer: f.issuer ?? "",
+            secret: toBase32(secretBase64),
+            secretBase64,
+            algorithm: mapEnum(algorithms, f.algorithm, "algorithm"),
+            digits: mapEnum(digitCounts, f.digits, "digits"),
         };
+        if (f.counter !== undefined) {
+            result.counter = f.counter;
+        }
 
         return result;
     });
-
-    return accounts;
 };
 
 /**
- * Generates an OTPAuth URI from the specified {@link OtpDataWithBase32}.
- * @param {OtpDataWithBase32} otpData The decoded OTP data toi generate the URI from.
- * @param {boolean} useBase32Secret A value indicating whether to use the plain text or the Base32 secret in the URI.
- * @returns An `otpauth://` URI generated from the specified {@link OtpDataWithBase32} otpData.
+ * Generates a Key URI from the specified {@link OtpData}.
+ * @param {OtpData} otpData The decoded OTP data to generate the URI from.
+ * @returns An `otpauth://` URI generated from the specified {@link OtpData} otpData.
  */
-const makeOtpAuthKey = (
-    otpData: OtpDataWithBase32,
-    useBase32Secret: boolean = true,
-) => {
-    // TODO::Proper URI builder for OTP!
-
-    // The name part should contain the issuer also, to fix this lets just change the issuer if they differ.
-    let issuerFromName = otpData.issuer;
+const makeOtpAuthKey = (otpData: OtpData) => {
+    // The issuer prefix of the name and the issuer parameter should be equal, so prefer the prefix if they differ.
+    let issuer = otpData.issuer;
     const nameData = otpData.name.split(":");
     const namePrefix = nameData[0];
-    if (
-        nameData.length === 2 &&
-        namePrefix !== undefined &&
-        namePrefix !== otpData.issuer
-    ) {
-        issuerFromName = namePrefix;
+    if (nameData.length === 2 && namePrefix !== undefined) {
+        issuer = namePrefix;
     }
 
-    return `otpauth://totp/${otpData.name}?secret=${useBase32Secret ? otpData.secretBase32 : otpData.secret}&issuer=${issuerFromName}`;
+    const label = nameData.map(encodeURIComponent).join(":");
+    const parameters = [`secret=${otpData.secret}`];
+    if (issuer !== "") {
+        parameters.push(`issuer=${encodeURIComponent(issuer)}`);
+    }
+    parameters.push(
+        `algorithm=${otpData.algorithm}`,
+        `digits=${otpData.digits}`,
+    );
+    if (otpData.type === "hotp") {
+        // The counter is required for HOTP
+        parameters.push(`counter=${otpData.counter ?? "0"}`);
+    }
+
+    return `otpauth://${otpData.type}/${label}?${parameters.join("&")}`;
 };
 
-export type { OtpDataWithBase32 };
+export type { OtpAlgorithm, OtpData, OtpType };
 
 export { decode, makeOtpAuthKey };

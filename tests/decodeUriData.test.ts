@@ -6,13 +6,13 @@ test("Decode otpauth-migration URI", async () => {
     );
     expect(data).toStrictEqual([
         {
-            algorithm: "ALGO_SHA1",
-            digits: 1,
+            algorithm: "SHA1",
+            digits: 6,
             issuer: "2FAS",
             name: "Test Token",
-            secret: "0UEpklM=",
-            secretBase32: "2FASTEST",
-            type: "OTP_TOTP",
+            secret: "2FASTEST",
+            secretBase64: "0UEpklM=",
+            type: "totp",
         },
     ]);
 });
@@ -24,14 +24,38 @@ test("Keep fields explicitly set to their default value", async () => {
     );
     expect(data).toStrictEqual([
         {
-            algorithm: "ALGO_SHA1",
+            algorithm: "SHA1",
             counter: "0",
-            digits: 1,
+            digits: 6,
             issuer: "",
             name: "Test Token",
-            secret: "0UEpklM=",
-            secretBase32: "2FASTEST",
-            type: "OTP_HOTP",
+            secret: "2FASTEST",
+            secretBase64: "0UEpklM=",
+            type: "hotp",
         },
     ]);
+});
+
+test.each([
+    ["ChAKBdFBKZJTEgFuIAAoADAA", "SHA1", 6, "totp"],
+    ["ChAKBdFBKZJTEgFuIAEoATAB", "SHA1", 6, "hotp"],
+    ["ChAKBdFBKZJTEgFuIAIoAjAC", "SHA256", 8, "totp"],
+    ["ChAKBdFBKZJTEgFuIAMoATAC", "SHA512", 6, "totp"],
+    ["ChAKBdFBKZJTEgFuIAQoATAC", "MD5", 6, "totp"],
+])(
+    "Use the Key URI format values (%s)",
+    async (uriData, algorithm, digits, type) => {
+        const [account] = await decodeMigrationUriData(uriData);
+        expect(account).toMatchObject({ algorithm, digits, type });
+    },
+);
+
+test.each([
+    ["algorithm", "ChAKBdFBKZJTEgFuIAkoATAC"],
+    ["digits", "ChAKBdFBKZJTEgFuIAEoCTAC"],
+    ["type", "ChAKBdFBKZJTEgFuIAEoATAJ"],
+])("Reject an unknown %s", async (field, uriData) => {
+    await expect(decodeMigrationUriData(uriData)).rejects.toThrow(
+        `Unknown ${field} value`,
+    );
 });
