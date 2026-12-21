@@ -59,9 +59,9 @@ const uris = accounts.map((account) => makeOtpAuthKey(account));
 // otpauth://totp/Test%20Token?secret=2FASTEST&issuer=2FAS&algorithm=SHA1&digits=6
 ```
 
-### Changes from 0.1.1
+### Changes from 0.1.1 to 0.2.0
 
-| 0.1.1                                      | Now                                                    |
+| 0.1.1                                      | 0.2.0                                                  |
 | ------------------------------------------ | ------------------------------------------------------ |
 | `secretBase32`                             | `secret`, without padding                              |
 | `secret` (Base64)                          | `secretBase64`                                         |
