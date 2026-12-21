@@ -35,6 +35,8 @@ Things to know:
 - The schema fields are marked `optional` on purpose. Without it, protobufjs 8 drops fields explicitly set to their default, such as an empty issuer.
 - Unspecified enum values fall back to SHA1, 6 digits and `totp`; unknown ones make decoding fail instead of producing wrong codes.
 - `counter` is a string because it is an int64, and is only present when the payload contains it.
+- The export format has no time interval. `period` exists in `OtpData` only as input for `makeOtpAuthKey`.
+- `tests/data/otpData.json` is generated: change `generateOtpData.mjs` and run `npm run generate-test-data`. The generator must not import the package code, so the expected values stay independent.
 - The source is adapted from third-party projects; keep the attribution and license headers in `AuthExporter.ts` and `EdBase32.ts`.
 
 ## Conventions
