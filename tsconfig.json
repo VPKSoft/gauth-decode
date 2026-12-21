@@ -1,19 +1,31 @@
 {
-  "compilerOptions": {
-    /* Language and Environment */
-    "target": "es2016",                                  /* Set the JavaScript language version for emitted JavaScript and include compatible library declarations. */
+    "compilerOptions": {
+        /* Language and Environment */
+        "target": "es2022" /* JavaScript version used for type checking; tsdown targets the engines.node version. */,
+        "lib": ["es2022"],
 
-    /* Modules */
-    "module": "commonjs",                                /* Specify what module code is generated. */
-    "esModuleInterop": true,                             /* Emit additional JavaScript to ease support for importing CommonJS modules. This enables 'allowSyntheticDefaultImports' for type compatibility. */
-    // "preserveSymlinks": true,                         /* Disable resolving symlinks to their realpath. This correlates to the same flag in node. */
-    "forceConsistentCasingInFileNames": true,            /* Ensure that casing is correct in imports. */
+        /* Modules */
+        "module": "nodenext" /* Resolve modules the way Node.js does (package type is "commonjs"). */,
+        "moduleResolution": "nodenext",
+        "esModuleInterop": true,
+        "isolatedModules": true /* Each file must compile on its own, as tsdown and swc do. */,
+        "resolveJsonModule": true,
+        "forceConsistentCasingInFileNames": true,
+        /* Since TypeScript 6, no @types packages are included unless they are listed here.
+           Keep the @types/node major version at the oldest Node.js version in engines.node. */
+        "types": ["node"],
 
-    /* Type Checking */
-    "strict": true,                                      /* Enable all strict type-checking options. */
-    
-    /* Completeness */
-    // "skipDefaultLibCheck": true,                      /* Skip type checking .d.ts files that are included with TypeScript. */
-    "skipLibCheck": true                                 /* Skip type checking all .d.ts files. */
-  }
+        /* Emit: tsdown bundles the code and generates the declaration files */
+        "noEmit": true,
+
+        /* Type Checking */
+        "strict": true,
+        "noUncheckedIndexedAccess": true,
+        "noImplicitOverride": true,
+        "noFallthroughCasesInSwitch": true,
+
+        /* Completeness */
+        "skipLibCheck": true
+    },
+    "include": ["src"]
 }

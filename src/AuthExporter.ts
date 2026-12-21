@@ -1,12 +1,14 @@
 // Original copyright, MIT (C): krissrex, https://github.com/krissrex/google-authenticator-exporter/blob/master/src/index.js
-import { Buffer } from "buffer/";
-import * as protobuf from "protobufjs";
+// The full path selects the npm package instead of the Node.js built-in, and also resolves in ES modules.
+import { Buffer } from "buffer/index.js";
+import protobuf from "protobufjs";
 import { base32 } from "./EdBase32";
 
 const proto = `
 // LICENSE: GNU General Public License v3.0 to Beem Development (https://github.com/beemdevelopment)
 // From https://github.com/beemdevelopment/Aegis/pull/406/files#diff-410b85c0f939a198f70af5fc855a21ed
-// Changes: modified package name.
+// Changes: modified package name; marked the fields optional, so that values set to
+// their default (an empty issuer, a zero counter) are kept in the decoded data.
 
 syntax = "proto3";
 
@@ -25,20 +27,20 @@ message MigrationPayload {
   }
 
   message OtpParameters {
-    bytes secret = 1;
-    string name = 2;
-    string issuer = 3;
-    Algorithm algorithm = 4;
-    int32 digits = 5;
-    OtpType type = 6;
-    int64 counter = 7;
+    optional bytes secret = 1;
+    optional string name = 2;
+    optional string issuer = 3;
+    optional Algorithm algorithm = 4;
+    optional int32 digits = 5;
+    optional OtpType type = 6;
+    optional int64 counter = 7;
   }
 
   repeated OtpParameters otp_parameters = 1;
-  int32 version = 2;
-  int32 batch_size = 3;
-  int32 batch_index = 4;
-  int32 batch_id = 5;
+  optional int32 version = 2;
+  optional int32 batch_size = 3;
+  optional int32 batch_index = 4;
+  optional int32 batch_id = 5;
 }
 `;
 
@@ -108,7 +110,10 @@ const decode = async (data: string) => {
     const typedPayload = payload as { otp_parameters: OtpData[] };
 
     const accounts = typedPayload.otp_parameters.map((f: OtpData) => {
-        const result: OtpDataWithBase32 = { ...f, secretBase32: toBase32(f.secret) };
+        const result: OtpDataWithBase32 = {
+            ...f,
+            secretBase32: toBase32(f.secret),
+        };
 
         return result;
     });
@@ -122,14 +127,22 @@ const decode = async (data: string) => {
  * @param {boolean} useBase32Secret A value indicating whether to use the plain text or the Base32 secret in the URI.
  * @returns An `otpauth://` URI generated from the specified {@link OtpDataWithBase32} otpData.
  */
-const makeOtpAuthKey = (otpData: OtpDataWithBase32, useBase32Secret: boolean = true) => {
+const makeOtpAuthKey = (
+    otpData: OtpDataWithBase32,
+    useBase32Secret: boolean = true,
+) => {
     // TODO::Proper URI builder for OTP!
 
     // The name part should contain the issuer also, to fix this lets just change the issuer if they differ.
     let issuerFromName = otpData.issuer;
     const nameData = otpData.name.split(":");
-    if (nameData.length === 2 && nameData[0] !== otpData.issuer) {
-        issuerFromName = nameData[0];
+    const namePrefix = nameData[0];
+    if (
+        nameData.length === 2 &&
+        namePrefix !== undefined &&
+        namePrefix !== otpData.issuer
+    ) {
+        issuerFromName = namePrefix;
     }
 
     return `otpauth://totp/${otpData.name}?secret=${useBase32Secret ? otpData.secretBase32 : otpData.secret}&issuer=${issuerFromName}`;

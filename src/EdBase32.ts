@@ -52,7 +52,7 @@ const encode = (input: Uint8Array) => {
         const gap = 8 - ascii2.length;
         let zeros = "";
         for (let i = 0; i < gap; i++) {
-            zeros = "0" + zeros;
+            zeros = `0${zeros}`;
         }
         ascii2 = zeros + ascii2;
 

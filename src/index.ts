@@ -1,4 +1,3 @@
-// biome-ignore lint/style/useFilenamingConvention: index.ts should be lowercase
 import { decode } from "./AuthExporter";
 
 /**
@@ -25,6 +24,5 @@ const decodeMigrationUri = (otpauthMigration: string) => {
     return Promise.reject("The URL search parameter 'data' is missing.");
 };
 
-export { decodeMigrationUriData, decodeMigrationUri };
-
 export { makeOtpAuthKey } from "./AuthExporter";
+export { decodeMigrationUri, decodeMigrationUriData };

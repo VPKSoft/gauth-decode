@@ -1,37 +1,79 @@
-# This workflow will run tests using node and then publish a package to GitHub Packages when a release is created
-# For more information see: https://docs.github.com/en/actions/publishing-packages/publishing-nodejs-packages
+# Checks, builds and tests the package, then publishes it to npm when a GitHub release is published.
+# Publishing uses npm trusted publishing (OIDC): no npm token secret is needed. Configure it once on
+# npmjs.com under the package's Settings > Trusted publishing, pointing to this repository and workflow file.
+# See https://docs.npmjs.com/trusted-publishers
+# The publish job runs in the "npm" environment (Settings > Environments). GitHub creates it on the first
+# run if it doesn't exist, without any protection; add yourself as a required reviewer there to approve
+# every publish before it happens.
 
-name: Node.js Package
+name: Publish package
 
 on:
   release:
-    types: [created]
-  workflow_dispatch:    
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Publish one release at a time, and never cancel a publish that has started
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v3
-      - uses: actions/setup-node@v3
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
         with:
-          node-version: 16
-      - run: npm install
+          node-version-file: ".nvmrc"
+          cache: "npm"
+
+      - name: Check the package is ready to publish
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          # Accepts the tags 1.2.3, v1.2.3 and v.1.2.3
+          tag_version="${RELEASE_TAG#v}"
+          tag_version="${tag_version#.}"
+          if [ -n "$RELEASE_TAG" ] && [ "$tag_version" != "$version" ]; then
+            echo "::error file=package.json::Release tag '$RELEASE_TAG' does not match the package.json version '$version'."
+            exit 1
+          fi
+
+      - run: npm ci
       - run: npm run lint
+      - run: npm run typecheck
       - run: npm run build
-      - run: npm run test
+      - run: npm test
+      - run: npm run check-exports
 
   publish-npm:
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write # Required for npm trusted publishing and provenance
     steps:
-      - uses: actions/checkout@v3
-      - uses: actions/setup-node@v3
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
         with:
-          node-version: 16
-          registry-url: https://registry.npmjs.org/
-      - run: npm install
+          node-version-file: ".nvmrc"
+          registry-url: "https://registry.npmjs.org/"
+          cache: "npm"
+
+      - run: npm ci
       - run: npm run build
-      - run: npm publish
-        env:
-          NODE_AUTH_TOKEN: ${{secrets.npm_token}}
+      - run: npm publish --provenance --access public

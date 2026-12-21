@@ -4,15 +4,20 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 `gauth-decode` is an npm library that decodes Google Authenticator export URIs (`otpauth-migration://offline?data=...`) into account objects.
 
+The tooling is modelled on [npm-ts-template](https://github.com/VPKSoftOrg/npm-ts-template); check it first when updating config or workflows.
+
 ## Commands
 
-- `npm run build`: tsup; emits CJS, ESM and type declarations to `dist/`
-- `npm run lint` / `npm run lint-fix`: Biome lint, format and check
-- `npm test`: Jest via ts-jest; tests import from `../src`, so no build is needed
+- `npm run verify`: lint, typecheck, build, test and export checks; run this before finishing a change
+- `npm run build`: tsdown; emits CJS (`.cjs`), ESM (`.mjs`) and type declarations to `dist/`
+- `npm run lint` / `npm run lint-fix`: Biome lint and format
+- `npm run typecheck`: type checks `src/` and `tests/` (separate tsconfigs). Jest runs through swc and does not type check
+- `npm test`: Jest; tests import from `../src`, so no build is needed
 - Single test file: `npx jest tests/decodeUriData.test.ts`
-- Single test by name: `npx jest -t "<name>"` (the existing tests in both files share the same name)
+- Single test by name: `npx jest -t "<name>"`
+- `npm run check-exports`: attw and publint on the packed package. They do not execute it, so load `dist/` in Node after changing imports
 
-CI (`test_build.yml`) runs build, lint and test on every push except Markdown-only ones. Creating a GitHub release runs `npm-publish.yml`, which publishes to npm.
+CI (`test_build.yml`) runs on pull requests and on pushes to `main`, testing Node.js 22, 24 and 26. Publishing a GitHub release runs `npm-publish.yml`, which uses npm trusted publishing (no token) and requires the release tag to match the `package.json` version.
 
 ## Architecture
 
@@ -26,14 +31,16 @@ Decoding pipeline, across `src/index.ts` (public API) and `src/AuthExporter.ts` 
 
 Things to know:
 
-- `Buffer` comes from the `buffer` npm package (`"buffer/"`, with the trailing slash), not from Node's built-in module.
+- `Buffer` comes from the `buffer` npm package, not from Node's built-in module. Import it as `"buffer/index.js"`: `"buffer/"` breaks the ESM build in Node.
+- The schema fields are marked `optional` on purpose. Without it, protobufjs 8 drops fields explicitly set to their default, such as an empty issuer.
 - `digits` is the raw value from the payload, not the code length: the README sample decodes to `digits: 1`.
-- The schema only names SHA1 in its `Algorithm` enum. Enums are output as strings.
+- The schema only names SHA1 in its `Algorithm` enum. Known enum values are output as strings, unknown ones (such as other algorithms) as numbers.
 - `makeOtpAuthKey` always emits `totp`, and does not URL-encode its values or include algorithm and digits.
 - The source is adapted from third-party projects; keep the attribution and license headers in `AuthExporter.ts` and `EdBase32.ts`.
 
-## Lint conventions
+## Conventions
 
-- Files in `src/` must be named in PascalCase. `index.ts` is exempted by a `biome-ignore` comment.
-- Biome requires LF line endings in `src/` and in `biome.json`. There is no `.gitattributes`, so a CRLF checkout fails `npm run lint` on every file.
-- Biome only covers `src/`; tests and root config files are not linted.
+- Line endings are LF, enforced by `.gitattributes` and Biome.
+- Default exports are only allowed in config files.
+- Keep the `@types/node` major version at the oldest Node.js version in `engines.node`.
+- `allowScripts` in `package.json` controls which dependency install scripts run; `overrides` force newer `glob` and `minimatch` versions for Jest.
