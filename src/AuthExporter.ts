@@ -126,6 +126,8 @@ type OtpData = {
     digits: number;
     /** The HOTP counter. A string, as the value is a 64-bit integer. */
     counter?: string;
+    /** The TOTP time interval in seconds. Never set by decoding, as the export data doesn't contain it. */
+    period?: number;
 };
 
 // The Key URI format defines SHA1 and 6 digits as the defaults, so unspecified values use them.
@@ -221,6 +223,8 @@ const makeOtpAuthKey = (otpData: OtpData) => {
     if (otpData.type === "hotp") {
         // The counter is required for HOTP
         parameters.push(`counter=${otpData.counter ?? "0"}`);
+    } else if (otpData.period !== undefined) {
+        parameters.push(`period=${otpData.period}`);
     }
 
     return `otpauth://${otpData.type}/${label}?${parameters.join("&")}`;

@@ -45,6 +45,8 @@ The names and values follow the [Key URI format](https://github.com/google/googl
 
 If the export data doesn't specify a value, `algorithm` is `SHA1`, `digits` is `6` and `type` is `totp`. Decoding fails if the data contains an unknown algorithm, digit count or type.
 
+The export data doesn't contain the TOTP time interval, so the decoded data doesn't have it either. Authenticator apps use 30 seconds by default. If an account uses another interval, set `period` (in seconds) before calling `makeOtpAuthKey`.
+
 To create an `otpauth://` URI from a decoded account, use `makeOtpAuthKey`:
 
 ```typescript

@@ -30,6 +30,7 @@
         "build": "tsdown",
         "typecheck": "tsc --noEmit && tsc --noEmit -p tests",
         "test": "jest",
+        "generate-test-data": "node tests/data/generateOtpData.mjs",
         "lint": "biome check",
         "lint-fix": "biome check --write",
         "check-exports": "attw --pack . && publint",
