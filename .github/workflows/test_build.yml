@@ -1,33 +1,79 @@
 name: Lint & Test package
+
 on:
   push:
+    branches:
+      - main
     paths-ignore:
-      - '**.md'
+      - "**.md"
+  # No paths filter for pull requests: if these checks are made required, a workflow skipped by a
+  # paths filter would never report them, and the pull request could not be merged.
+  pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+# A new push to a pull request cancels the run for the previous push. Runs on main
+# always finish, so every merged commit gets a result.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  test:
+  check:
+    name: Build, lint and type check
     runs-on: ubuntu-latest
-    
+    timeout-minutes: 15
+
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v3
+        uses: actions/checkout@v7
 
-      - name: Sync node version and setup cache
-        uses: actions/setup-node@v3
+      - name: Setup Node.js and npm cache
+        uses: actions/setup-node@v7
         with:
-          node-version: 'lts/*'
-          cache: 'npm' # Set this to npm, yarn or pnpm.
+          node-version-file: ".nvmrc"
+          cache: "npm"
 
-      - name: Install frontend dependencies
-        # If you don't have `beforeBuildCommand` configured you may want to build your frontend here too.
-        run: npm install # Change this to npm, yarn or pnpm.
+      - name: Install dependencies
+        run: npm ci
 
       - name: Build
-        run:  npm run build
-        
+        run: npm run build
+
       - name: Lint
         run: npm run lint
-        
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Check package exports
+        run: npm run check-exports
+
+  test:
+    name: Test on Node.js ${{ matrix.node-version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    strategy:
+      fail-fast: false
+      matrix:
+        # Every Node.js version the package supports (engines.node in package.json)
+        node-version: [22, 24, 26]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js and npm cache
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
       - name: Test
-        run: npm run test
+        run: npm test

@@ -1,0 +1,8 @@
+{
+    /* Type checking for the tests: adds the Jest globals, which the package code must not use. */
+    "extends": "../tsconfig.json",
+    "compilerOptions": {
+        "types": ["node", "jest"]
+    },
+    "include": ["."]
+}
