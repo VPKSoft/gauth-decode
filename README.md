@@ -72,7 +72,7 @@ The package supports Node.js 22 or later and can be used from both ES modules an
 
 ## Development
 
-The tooling follows [npm-ts-template](https://github.com/VPKSoftOrg/npm-ts-template): [tsdown](https://tsdown.dev), [Jest](https://jestjs.io) and [Biome](https://biomejs.dev). Development uses the Node.js version in `.nvmrc`.
+The tooling follows [npm-ts-template](https://github.com/VPKSoft/npm-ts-template): [tsdown](https://tsdown.dev), [Jest](https://jestjs.io) and [Biome](https://biomejs.dev). Development uses the Node.js version in `.nvmrc`.
 
 - `npm run build` builds the package into `dist`
 - `npm test` runs the tests
