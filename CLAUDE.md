@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 `gauth-decode` is an npm library that decodes Google Authenticator export URIs (`otpauth-migration://offline?data=...`) into account objects.
 
-The tooling is modelled on [npm-ts-template](https://github.com/VPKSoftOrg/npm-ts-template); check it first when updating config or workflows.
+The tooling is modelled on [npm-ts-template](https://github.com/VPKSoft/npm-ts-template); check it first when updating config or workflows.
 
 ## Commands
 
